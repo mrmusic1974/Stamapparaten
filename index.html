@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stämapparaten">
+<meta name="theme-color" content="#14161a">
+<title>Stämapparaten</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2314161a'/%3E%3Cpath d='M18 72 A38 38 0 0 1 82 72' fill='none' stroke='%23f59e0b' stroke-width='8' stroke-linecap='round'/%3E%3Cline x1='50' y1='72' x2='50' y2='34' stroke='%2322c55e' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='50' cy='72' r='8' fill='%23f5f5f4'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: radial-gradient(120% 90% at 50% 0%, #23262e 0%, #14161a 55%, #0c0d10 100%);
+    color: #f5f5f4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    height: 100dvh; overflow: hidden; touch-action: manipulation; overscroll-behavior: none;
+    padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 14px)
+             calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 14px);
+    display: flex; flex-direction: column; user-select: none; -webkit-user-select: none;
+  }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .04em; font-weight: 700; }
+  h1 .accent { color: #f59e0b; }
+  .ver { color: #8b9099; font-size: 12px; }
+  .modes { display: flex; gap: 6px; margin: 12px 0 4px; }
+  .modes button {
+    flex: 1; min-height: 44px; border: 1px solid #343842; background: #1d2026; color: #c9ccd3;
+    border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; padding: 6px 2px;
+  }
+  .modes button.active { background: #f59e0b; border-color: #f59e0b; color: #1a1206; }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; }
+  #meterWrap { width: min(92vw, 440px); }
+  svg { width: 100%; height: auto; display: block; }
+  #needle { transition: transform .08s linear; transform-origin: 200px 190px; }
+  #noteRow { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: -6px; min-height: 118px; }
+  #note { font-size: clamp(84px, 24vw, 128px); font-weight: 800; line-height: 1; letter-spacing: -.01em;
+          color: #f5f5f4; text-shadow: 0 0 26px rgba(245,158,11,.0); transition: color .15s, text-shadow .15s, opacity .3s; }
+  #octave { font-size: clamp(30px, 8vw, 44px); font-weight: 600; color: #9aa0aa; }
+  body.intune #note { color: #4ade80; text-shadow: 0 0 34px rgba(34,197,94,.55); }
+  body.off #note { color: #fbbf24; }
+  body.faroff #note { color: #f87171; }
+  body.held #note, body.held #octave, body.held #freqLine { opacity: .38; }
+  #status { font-size: clamp(19px, 5.4vw, 24px); font-weight: 700; min-height: 32px; text-align: center; }
+  body.intune #status { color: #4ade80; }
+  body.off #status { color: #fbbf24; }
+  body.faroff #status { color: #f87171; }
+  #freqLine { color: #9aa0aa; font-size: 17px; font-variant-numeric: tabular-nums; min-height: 24px; text-align: center; }
+  #strings { display: none; gap: 8px; width: min(94vw, 460px); margin: 8px auto 2px; }
+  #strings.show { display: flex; }
+  #strings button {
+    flex: 1; min-height: 58px; border-radius: 14px; border: 1px solid #343842; background: #1d2026;
+    color: #e7e5e4; font-size: 20px; font-weight: 700; cursor: pointer; padding: 4px 0;
+  }
+  #strings button small { display: block; font-size: 11px; font-weight: 500; color: #8b9099; margin-top: 2px; }
+  #strings button.near { border-color: #f59e0b; box-shadow: 0 0 0 1px #f59e0b inset; }
+  #strings button.selected { background: #f59e0b; color: #1a1206; border-color: #f59e0b; }
+  #strings button.selected small { color: #5b3d08; }
+  .hint { color: #777d88; font-size: 13px; text-align: center; min-height: 18px; margin-top: 6px; }
+  footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+  .ref { display: flex; align-items: center; gap: 8px; }
+  .ref button {
+    width: 48px; height: 48px; border-radius: 50%; border: 1px solid #343842; background: #1d2026;
+    color: #f5f5f4; font-size: 24px; font-weight: 700; cursor: pointer; line-height: 1;
+  }
+  .ref .val { text-align: center; min-width: 76px; }
+  .ref .val b { font-size: 19px; font-variant-numeric: tabular-nums; }
+  .ref .val span { display: block; font-size: 11px; color: #8b9099; letter-spacing: .06em; }
+  #micBtn {
+    min-height: 48px; padding: 0 18px; border-radius: 24px; border: 1px solid #343842;
+    background: #1d2026; color: #c9ccd3; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  #overlay {
+    position: fixed; inset: 0; background: rgba(10,11,14,.88); backdrop-filter: blur(6px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    padding: 28px; text-align: center; z-index: 10;
+  }
+  #overlay.hidden { display: none; }
+  #overlay .big { font-size: 30px; font-weight: 800; }
+  #overlay p { color: #b6bbc4; max-width: 420px; line-height: 1.5; margin: 0; font-size: 16px; }
+  #startBtn {
+    font-size: 21px; font-weight: 800; padding: 18px 34px; border-radius: 999px; border: none;
+    background: linear-gradient(180deg, #fbbf24, #f59e0b); color: #1a1206; cursor: pointer;
+    box-shadow: 0 10px 34px rgba(245,158,11,.35); min-height: 64px;
+  }
+  #startBtn:active { transform: scale(.98); }
+  #err { color: #fca5a5; max-width: 440px; line-height: 1.5; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Stäm<span class="accent">apparaten</span></h1>
+  <div class="ver">v1.0</div>
+</header>
+
+<nav class="modes" id="modes" aria-label="Läge">
+  <button data-mode="chromatic" class="active">Kromatisk</button>
+  <button data-mode="guitar">Gitarr</button>
+  <button data-mode="bass">Bas</button>
+  <button data-mode="ukulele">Ukulele</button>
+</nav>
+
+<main>
+  <div id="meterWrap">
+    <svg viewBox="0 0 400 215" role="img" aria-label="Stämningsmätare">
+      <g id="ticks"></g>
+      <g id="needle">
+        <line x1="200" y1="190" x2="200" y2="52" stroke="#f5f5f4" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <circle cx="200" cy="190" r="13" fill="#2a2e37" stroke="#454b57" stroke-width="2"/>
+      <circle cx="200" cy="190" r="5" fill="#f59e0b"/>
+      <text x="52" y="208" fill="#8b9099" font-size="15" text-anchor="middle">♭ −50</text>
+      <text x="200" y="30" fill="#4ade80" font-size="15" font-weight="700" text-anchor="middle">0</text>
+      <text x="348" y="208" fill="#8b9099" font-size="15" text-anchor="middle">+50 ♯</text>
+    </svg>
+  </div>
+  <div id="noteRow"><div id="note">–</div><div id="octave"></div></div>
+  <div id="status">Spela en ton…</div>
+  <div id="freqLine"></div>
+  <div id="strings" aria-label="Strängar"></div>
+  <div class="hint" id="hint"></div>
+</main>
+
+<footer>
+  <div class="ref">
+    <button id="refDown" aria-label="Sänk referensfrekvens">−</button>
+    <div class="val"><b id="refVal">440 Hz</b><span>A4 REFERENS</span></div>
+    <button id="refUp" aria-label="Höj referensfrekvens">+</button>
+  </div>
+  <button id="micBtn">🎙️ Av</button>
+</footer>
+
+<div id="overlay">
+  <div class="big">🎸 Stämapparaten</div>
+  <p>En kromatisk stämapparat för gitarr, bas och ukulele. Ljudet analyseras direkt i telefonen och lämnar den aldrig.</p>
+  <button id="startBtn">🎙️ Starta mikrofonen</button>
+  <div id="err"></div>
+</div>
+
+<script>
+"use strict";
+/*PURE-START*/
+const NOTE_NAMES = ["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+function freqToNote(freq, refA4) {
+  const midiFloat = 69 + 12 * Math.log2(freq / refA4);
+  const midi = Math.round(midiFloat);
+  return {
+    midiFloat, midi,
+    name: NOTE_NAMES[((midi % 12) + 12) % 12],
+    octave: Math.floor(midi / 12) - 1,
+    cents: (midiFloat - midi) * 100
+  };
+}
+function midiToFreq(midi, refA4) { return refA4 * Math.pow(2, (midi - 69) / 12); }
+function median(arr) {
+  const s = [...arr].sort((a, b) => a - b), n = s.length;
+  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+}
+/* YIN-style pitch detection. Returns {freq, confidence, rms} or null. */
+function yinPitch(buf, sampleRate) {
+  const N = buf.length;
+  let sumSq = 0;
+  for (let i = 0; i < N; i++) sumSq += buf[i] * buf[i];
+  const rms = Math.sqrt(sumSq / N);
+  if (rms < 0.008) return null;                       // noise gate
+  const tauMin = Math.max(2, Math.floor(sampleRate / 1200));
+  const tauMax = Math.min(Math.floor(sampleRate / 30), N - 2);
+  const W = Math.min(2048, N - tauMax);               // integration window
+  if (W < 256) return null;
+  const diff = new Float32Array(tauMax + 1);
+  for (let tau = 1; tau <= tauMax; tau++) {
+    let s = 0;
+    for (let i = 0; i < W; i += 2) { const d = buf[i] - buf[i + tau]; s += d * d; }
+    diff[tau] = s;
+  }
+  const cmnd = new Float32Array(tauMax + 1);
+  cmnd[0] = 1;
+  let running = 0;
+  for (let tau = 1; tau <= tauMax; tau++) {
+    running += diff[tau];
+    cmnd[tau] = running > 0 ? diff[tau] * tau / running : 1;
+  }
+  const THRESH = 0.15;
+  let tau = -1;
+  for (let t = tauMin; t <= tauMax; t++) {
+    if (cmnd[t] < THRESH) {
+      while (t + 1 <= tauMax && cmnd[t + 1] < cmnd[t]) t++;
+      tau = t; break;
+    }
+  }
+  if (tau === -1) {                                    // fall back to global minimum
+    let best = Infinity;
+    for (let t = tauMin; t <= tauMax; t++) if (cmnd[t] < best) { best = cmnd[t]; tau = t; }
+    if (best > 0.35) return null;                      // not periodic enough
+  }
+  let shift = 0;                                       // parabolic interpolation
+  if (tau > 1 && tau < tauMax) {
+    const a = cmnd[tau - 1], b = cmnd[tau], c = cmnd[tau + 1];
+    const denom = a - 2 * b + c;
+    if (denom !== 0) shift = 0.5 * (a - c) / denom;
+  }
+  const freq = sampleRate / (tau + shift);
+  if (freq < 30 || freq > 1200) return null;
+  return { freq, confidence: 1 - cmnd[tau], rms };
+}
+/*PURE-END*/
+
+const STRINGS = {
+  guitar:  [["E",40],["A",45],["D",50],["G",55],["B",59],["E",64]],
+  bass:    [["E",28],["A",33],["D",38],["G",43]],
+  ukulele: [["G",67],["C",60],["E",64],["A",69]]
+};
+const $ = id => document.getElementById(id);
+let mode = "chromatic", refA4 = 440, selectedString = null;
+let audioCtx = null, analyser = null, micStream = null, rafId = null, wakeLock = null;
+let history = [], lastGoodAt = 0, lastFreq = null, suppressUntil = 0, lastProcess = 0;
+
+/* Build meter ticks: -50..+50 cents mapped to -60..+60 degrees */
+(function buildTicks() {
+  const g = $("ticks"), cx = 200, cy = 190;
+  for (let cents = -50; cents <= 50; cents += 5) {
+    const ang = (cents / 50 * 60 - 90) * Math.PI / 180;
+    const major = cents % 10 === 0, center = cents === 0;
+    const r1 = center ? 128 : major ? 138 : 146, r2 = 158;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", cx + r1 * Math.cos(ang)); line.setAttribute("y1", cy + r1 * Math.sin(ang));
+    line.setAttribute("x2", cx + r2 * Math.cos(ang)); line.setAttribute("y2", cy + r2 * Math.sin(ang));
+    line.setAttribute("stroke", center ? "#22c55e" : Math.abs(cents) <= 5 ? "#4ade80" : "#565d69");
+    line.setAttribute("stroke-width", center ? 6 : major ? 4 : 2.5);
+    line.setAttribute("stroke-linecap", "round");
+    g.appendChild(line);
+  }
+})();
+
+function setNeedle(cents) {
+  const deg = Math.max(-50, Math.min(50, cents)) / 50 * 60;
+  $("needle").style.transform = `rotate(${deg}deg)`;
+}
+function renderStrings() {
+  const box = $("strings");
+  box.innerHTML = "";
+  selectedString = null;
+  if (mode === "chromatic") { box.classList.remove("show"); $("hint").textContent = ""; return; }
+  box.classList.add("show");
+  $("hint").textContent = "Tryck på en sträng för att höra referenstonen";
+  STRINGS[mode].forEach(([name, midi], i) => {
+    const b = document.createElement("button");
+    b.innerHTML = `${name}<small>${midiToFreq(midi, refA4).toFixed(1)} Hz</small>`;
+    b.onclick = () => {
+      selectedString = (selectedString === i) ? null : i;
+      [...box.children].forEach((el, j) => el.classList.toggle("selected", j === selectedString));
+      if (selectedString !== null) playTone(midiToFreq(midi, refA4));
+    };
+    box.appendChild(b);
+  });
+}
+$("modes").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  mode = b.dataset.mode;
+  [...$("modes").children].forEach(el => el.classList.toggle("active", el === b));
+  renderStrings();
+});
+function setRef(v) {
+  refA4 = Math.max(430, Math.min(450, v));
+  $("refVal").textContent = refA4 + " Hz";
+  if (mode !== "chromatic") renderStringsKeepSelection();
+}
+function renderStringsKeepSelection() {
+  const keep = selectedString; renderStrings();
+  selectedString = keep;
+  if (keep !== null && $("strings").children[keep]) $("strings").children[keep].classList.add("selected");
+}
+$("refDown").onclick = () => setRef(refA4 - 1);
+$("refUp").onclick = () => setRef(refA4 + 1);
+
+function ensureCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function playTone(freq) {
+  const ctx = ensureCtx(), t = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0, t);
+  master.gain.linearRampToValueAtTime(0.5, t + 0.015);
+  master.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+  master.connect(ctx.destination);
+  [[1, 1], [2, 0.45], [3, 0.22], [4, 0.1]].forEach(([mult, amp]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = mult === 1 ? "triangle" : "sine";
+    o.frequency.value = freq * mult;
+    g.gain.value = amp;
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + 2.7);
+  });
+  suppressUntil = performance.now() + 900;  // don't detect our own tone
+}
+
+async function requestWakeLock() {
+  try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && micStream) requestWakeLock();
+});
+
+async function startMic() {
+  const err = $("err"); err.style.display = "none";
+  try {
+    const ctx = ensureCtx();
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    const src = ctx.createMediaStreamSource(micStream);
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 8192;
+    src.connect(analyser);
+    $("overlay").classList.add("hidden");
+    $("micBtn").textContent = "🎙️ På";
+    requestWakeLock();
+    loop();
+  } catch (e) {
+    err.style.display = "block";
+    err.textContent = (e && (e.name === "NotAllowedError" || e.name === "SecurityError"))
+      ? "Mikrofonen nekades. Tillåt mikrofonåtkomst för den här sidan i webbläsarens inställningar (i Safari: aA-menyn → Webbplatsinställningar → Mikrofon) och försök igen."
+      : "Kunde inte starta mikrofonen. Kontrollera att ingen annan app använder den och försök igen.";
+  }
+}
+function stopMic() {
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  micStream = null; analyser = null;
+  if (rafId) cancelAnimationFrame(rafId);
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  $("micBtn").textContent = "🎙️ Av";
+  $("overlay").classList.remove("hidden");
+  document.body.className = "";
+  $("note").textContent = "–"; $("octave").textContent = "";
+  $("status").textContent = "Spela en ton…"; $("freqLine").textContent = "";
+  setNeedle(0); history = []; lastFreq = null;
+}
+$("startBtn").onclick = startMic;
+$("micBtn").onclick = () => micStream ? stopMic() : startMic();
+
+const buf = new Float32Array(8192);
+function loop(now) {
+  rafId = requestAnimationFrame(loop);
+  if (!analyser || (now && now - lastProcess < 33)) return;   // ~30 fps analysis
+  lastProcess = now || performance.now();
+  analyser.getFloatTimeDomainData(buf);
+  const res = performance.now() < suppressUntil ? null : yinPitch(buf, audioCtx.sampleRate);
+  const t = performance.now();
+  if (res && res.confidence > 0.55) {
+    if (history.length && Math.abs(1200 * Math.log2(res.freq / median(history))) > 80) history = [];
+    history.push(res.freq);
+    if (history.length > 5) history.shift();
+    lastFreq = median(history);
+    lastGoodAt = t;
+    document.body.classList.remove("held");
+    show(lastFreq);
+  } else if (lastFreq && t - lastGoodAt < 1200) {
+    document.body.classList.add("held");                      // hold last note briefly
+  } else if (lastFreq) {
+    lastFreq = null; history = [];
+    document.body.className = "";
+    $("note").textContent = "–"; $("octave").textContent = "";
+    $("status").textContent = "Spela en ton…"; $("freqLine").textContent = "";
+    setNeedle(0);
+    [...$("strings").children].forEach(el => el.classList.remove("near"));
+  }
+}
+function show(freq) {
+  const n = freqToNote(freq, refA4);
+  let cents = n.cents, targetMidi = n.midi;
+  if (mode !== "chromatic") {
+    const list = STRINGS[mode];
+    let nearest = 0, best = Infinity;
+    list.forEach(([, midi], i) => {
+      const d = Math.abs(n.midiFloat - midi);
+      if (d < best) { best = d; nearest = i; }
+    });
+    [...$("strings").children].forEach((el, i) => el.classList.toggle("near", i === nearest));
+    targetMidi = list[selectedString !== null ? selectedString : nearest][1];
+    cents = (n.midiFloat - targetMidi) * 100;
+  }
+  $("note").textContent = n.name;
+  $("octave").textContent = n.octave;
+  setNeedle(cents);
+  const abs = Math.abs(cents);
+  document.body.classList.toggle("intune", abs <= 3);
+  document.body.classList.toggle("off", abs > 3 && abs <= 15);
+  document.body.classList.toggle("faroff", abs > 15);
+  $("status").textContent = abs <= 3 ? "✓ Stämd"
+    : cents < 0 ? "♭ För låg – stäm upp ↑" : "♯ För hög – stäm ner ↓";
+  $("freqLine").textContent =
+    `${freq.toFixed(1)} Hz · ${cents >= 0 ? "+" : ""}${cents.toFixed(0)} cent`;
+}
+renderStrings();
+</script>
+</body>
+</html>
